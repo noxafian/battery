@@ -1,0 +1,24 @@
+# Battery GNN Predictor — Python 3.9 — GPU (CUDA 12.6)
+# CUDA 12.6 is compatible with cu124 PyTorch wheels
+
+# Core
+flask==3.0.3
+flask-cors==4.0.1
+numpy==1.26.4
+pandas==2.2.2
+scikit-learn==1.4.2
+tqdm==4.66.4
+joblib==1.4.2
+requests==2.32.3
+
+# PyTorch GPU (cu124 — compatible with CUDA 12.6)
+--extra-index-url https://download.pytorch.org/whl/cu124
+torch==2.4.0+cu124
+torchvision==0.19.0+cu124
+
+# PyTorch Geometric
+torch-geometric==2.5.3
+
+# Materials science
+pymatgen==2024.6.10
+mp-api==0.41.2

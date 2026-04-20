@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Battery GNN Predictor</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --p:#6366f1;--p2:#8b5cf6;--p3:#a78bfa;
+  --success:#10b981;--warn:#f59e0b;--danger:#ef4444;--info:#3b82f6;
+  --bg:#f1f5ff;--card:#ffffff;--text:#0f172a;--muted:#64748b;
+  --border:#e2e8f0;--sub:#f8fafc;--glass:rgba(255,255,255,0.7);
+  --shadow:0 4px 24px rgba(99,102,241,.10);
+  --shadow-lg:0 8px 40px rgba(99,102,241,.18);
+}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);min-height:100vh;color:var(--text);transition:background .3s,color .3s}
+body.dark{
+  --bg:#0a0f1e;--card:#111827;--text:#f1f5f9;--muted:#94a3b8;
+  --border:#1e293b;--sub:#0f172a;--glass:rgba(17,24,39,0.8);
+  --shadow:0 4px 24px rgba(0,0,0,.4);--shadow-lg:0 8px 40px rgba(0,0,0,.5);
+}
+
+/* NAV */
+nav{
+  background:linear-gradient(135deg,#4f46e5 0%,#7c3aed 60%,#a855f7 100%);
+  padding:0 28px;display:flex;align-items:center;justify-content:space-between;
+  height:60px;box-shadow:0 2px 20px rgba(79,70,229,.4);position:sticky;top:0;z-index:300;
+}
+.nav-brand{display:flex;align-items:center;gap:12px;color:#fff;text-decoration:none}
+.nav-logo{width:34px;height:34px;background:rgba(255,255,255,.2);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px}
+.nav-brand-text h1{font-size:14px;font-weight:800;letter-spacing:-.3px}
+.nav-brand-text p{font-size:10px;opacity:.65;margin-top:1px}
+.nav-tabs{display:flex;gap:2px;background:rgba(0,0,0,.15);border-radius:24px;padding:4px}
+.nav-tab{color:rgba(255,255,255,.7);background:none;border:none;padding:6px 14px;border-radius:20px;cursor:pointer;font-size:12px;font-weight:500;transition:.2s;white-space:nowrap}
+.nav-tab.active,.nav-tab:hover{background:rgba(255,255,255,.22);color:#fff;font-weight:600}
+.nav-right{display:flex;align-items:center;gap:10px}
+.status-badge{display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.2);border:1px solid rgba(255,255,255,.15);color:#fff;padding:5px 12px;border-radius:20px;font-size:11px;font-weight:500}
+.status-dot{width:7px;height:7px;border-radius:50%;background:#f87171;transition:background .4s}
+.status-dot.online{background:#4ade80;box-shadow:0 0 6px #4ade80}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+.status-dot.online{animation:pulse 2s infinite}
+.icon-btn{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.2);color:#fff;width:34px;height:34px;border-radius:10px;cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center;transition:.2s}
+.icon-btn:hover{background:rgba(255,255,255,.25)}
+
+/* layout */
+.page{display:none;padding:28px;max-width:1320px;margin:0 auto;animation:fadeIn .25s ease}
+.page.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.grid2{display:grid;grid-template-columns:380px 1fr;gap:22px;align-items:start}
+@media(max-width:960px){.grid2{grid-template-columns:1fr}}
+
+/* cards */
+.card{background:var(--card);border-radius:20px;padding:24px;box-shadow:var(--shadow);border:1px solid var(--border);margin-bottom:18px;transition:box-shadow .2s}
+.card:hover{box-shadow:var(--shadow-lg)}
+.card-title{font-size:14px;font-weight:700;color:var(--text);margin-bottom:18px;display:flex;align-items:center;gap:8px}
+.card-title .icon{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0}
+.icon-purple{background:linear-gradient(135deg,#ede9fe,#ddd6fe)}
+.icon-blue{background:linear-gradient(135deg,#dbeafe,#bfdbfe)}
+.icon-green{background:linear-gradient(135deg,#dcfce7,#bbf7d0)}
+.icon-orange{background:linear-gradient(135deg,#ffedd5,#fed7aa)}
+
+/* inputs */
+.field{margin-bottom:14px}
+.field label{font-size:10px;color:var(--muted);margin-bottom:5px;display:block;font-weight:700;text-transform:uppercase;letter-spacing:.6px}
+input[type=text],textarea,select{
+  width:100%;padding:10px 14px;border:1.5px solid var(--border);border-radius:12px;
+  font-size:13px;outline:none;transition:.2s;font-family:inherit;
+  background:var(--sub);color:var(--text);
+}
+input[type=text]:focus,textarea:focus{border-color:var(--p);box-shadow:0 0 0 3px rgba(99,102,241,.12);background:var(--card)}
+.hint{font-size:11px;color:var(--muted);margin-top:4px;display:flex;align-items:center;gap:4px}
+.inline-error{font-size:11px;color:var(--danger);margin-top:4px;display:none}
+
+/* buttons */
+.btn{padding:11px 20px;border:none;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;transition:.2s;display:inline-flex;align-items:center;gap:7px;justify-content:center}
+.btn-primary{background:linear-gradient(135deg,var(--p),var(--p2));color:#fff;width:100%;margin-top:12px;box-shadow:0 4px 14px rgba(99,102,241,.3)}
+.btn-primary:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 6px 20px rgba(99,102,241,.4)}
+.btn-primary:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
+.btn-sm{padding:5px 12px;font-size:11px;border-radius:8px;background:var(--sub);color:var(--p);border:1.5px solid var(--border);cursor:pointer;font-weight:600;transition:.2s}
+.btn-sm:hover{background:#ede9fe;border-color:var(--p)}
+.btn-outline{background:transparent;border:1.5px solid var(--border);color:var(--text);padding:8px 16px;border-radius:10px;font-size:12px;font-weight:600;cursor:pointer;transition:.2s}
+.btn-outline:hover{border-color:var(--p);color:var(--p)}
+
+/* tabs */
+.tab-row{display:flex;background:var(--sub);border-radius:12px;padding:3px;margin-bottom:16px;border:1px solid var(--border)}
+.tab-btn{flex:1;padding:8px;border:none;background:none;border-radius:10px;cursor:pointer;font-size:12px;color:var(--muted);transition:.2s;font-weight:500}
+.tab-btn.active{background:var(--card);color:var(--p);font-weight:700;box-shadow:0 1px 6px rgba(0,0,0,.08)}
+
+/* chips */
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
+.chip{background:var(--sub);border:1.5px solid var(--border);color:var(--p);padding:3px 10px;border-radius:20px;font-size:11px;cursor:pointer;transition:.2s;font-weight:500}
+.chip:hover{background:#ede9fe;border-color:var(--p);transform:translateY(-1px)}
+
+/* property cards */
+.prop-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px}
+.prop-card{border-radius:16px;padding:16px;position:relative;overflow:hidden;transition:.2s}
+.prop-card::before{content:'';position:absolute;top:-20px;right:-20px;width:70px;height:70px;border-radius:50%;opacity:.15}
+.prop-card.voltage{background:linear-gradient(135deg,#eff6ff,#dbeafe);border:1px solid #bfdbfe}
+.prop-card.voltage::before{background:#3b82f6}
+.prop-card.formation{background:linear-gradient(135deg,#fff7ed,#fed7aa);border:1px solid #fdba74}
+.prop-card.formation::before{background:#f97316}
+.prop-card.density{background:linear-gradient(135deg,#f0fdf4,#bbf7d0);border:1px solid #86efac}
+.prop-card.density::before{background:#22c55e}
+.prop-card.volume{background:linear-gradient(135deg,#fefce8,#fef08a);border:1px solid #fde047}
+.prop-card.volume::before{background:#eab308}
+body.dark .prop-card.voltage{background:linear-gradient(135deg,#1e3a5f,#1e40af);border-color:#1d4ed8}
+body.dark .prop-card.formation{background:linear-gradient(135deg,#431407,#7c2d12);border-color:#c2410c}
+body.dark .prop-card.density{background:linear-gradient(135deg,#052e16,#14532d);border-color:#15803d}
+body.dark .prop-card.volume{background:linear-gradient(135deg,#422006,#78350f);border-color:#b45309}
+.prop-icon{font-size:18px;margin-bottom:6px}
+.prop-label{font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.6px}
+.prop-value{font-size:26px;font-weight:800;margin:4px 0;line-height:1}
+.prop-card.voltage .prop-value{color:#1d4ed8}
+.prop-card.formation .prop-value{color:#c2410c}
+.prop-card.density .prop-value{color:#15803d}
+.prop-card.volume .prop-value{color:#a16207}
+body.dark .prop-card.voltage .prop-value{color:#93c5fd}
+body.dark .prop-card.formation .prop-value{color:#fdba74}
+body.dark .prop-card.density .prop-value{color:#86efac}
+body.dark .prop-card.volume .prop-value{color:#fcd34d}
+.prop-unit{font-size:10px;color:var(--muted);font-weight:500}
+.prop-std{font-size:10px;color:var(--muted);margin-top:3px;font-style:italic;opacity:.8}
+
+/* uncertainty bars */
+.unc-section{background:var(--sub);border-radius:14px;padding:16px;border:1px solid var(--border)}
+.unc-title{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:12px}
+.unc-row{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.unc-label{font-size:11px;color:var(--muted);width:110px;flex-shrink:0;font-weight:500}
+.unc-bar-bg{flex:1;height:7px;background:var(--border);border-radius:4px;overflow:hidden}
+.unc-bar{height:100%;border-radius:4px;transition:width 1s cubic-bezier(.4,0,.2,1),background .4s}
+.unc-val{font-size:10px;color:var(--muted);width:90px;text-align:right;flex-shrink:0;font-weight:500}
+.unc-note{font-size:10px;color:var(--muted);margin-top:8px;opacity:.7}
+
+/* stability badges */
+.badge{padding:4px 12px;border-radius:20px;font-size:11px;font-weight:700;display:inline-flex;align-items:center;gap:4px}
+.badge.stable{background:#dcfce7;color:#15803d}
+.badge.metastable{background:#fef9c3;color:#a16207}
+.badge.unstable{background:#fee2e2;color:#dc2626}
+body.dark .badge.stable{background:#14532d;color:#86efac}
+body.dark .badge.metastable{background:#422006;color:#fcd34d}
+body.dark .badge.unstable{background:#450a0a;color:#fca5a5}
+
+/* score ring */
+.score-wrap{display:flex;align-items:center;gap:24px;padding:16px 0}
+.score-ring{position:relative;width:100px;height:100px;flex-shrink:0}
+.score-ring svg{transform:rotate(-90deg)}
+.score-ring-val{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.score-num{font-size:26px;font-weight:800;color:var(--p);line-height:1}
+.score-denom{font-size:9px;color:var(--muted);font-weight:600}
+.score-info{flex:1}
+.score-grade{font-size:15px;font-weight:700;margin-bottom:8px}
+.score-breakdown{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.score-item{background:var(--sub);border-radius:8px;padding:7px 10px;border:1px solid var(--border)}
+.score-item-label{font-size:9px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+.score-item-val{font-size:13px;font-weight:700;color:var(--text);margin-top:2px}
+.score-item-formula{font-size:10px;color:var(--muted);margin-top:4px;font-style:italic;line-height:1.5}
+
+/* inference timer */
+.timer-box{background:linear-gradient(135deg,#ede9fe,#dbeafe);border:1px solid #c4b5fd;border-radius:12px;padding:10px 16px;margin-bottom:16px;font-size:12px;color:#4338ca;display:flex;align-items:center;gap:8px}
+body.dark .timer-box{background:linear-gradient(135deg,#1e1b4b,#1e3a5f);border-color:#3730a3;color:#a5b4fc}
+
+/* context box */
+.context-box{background:linear-gradient(135deg,#f0fdf4,#dcfce7);border:1px solid #86efac;border-radius:14px;padding:16px}
+body.dark .context-box{background:linear-gradient(135deg,#052e16,#14532d);border-color:#166534}
+.context-title{font-size:10px;font-weight:700;color:#15803d;text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px}
+body.dark .context-title{color:#86efac}
+.context-item{font-size:12px;color:var(--text);padding:4px 0;display:flex;align-items:flex-start;gap:8px;line-height:1.5}
+
+/* what-if */
+.wi-row{display:flex;gap:8px;margin-bottom:8px;align-items:center}
+.wi-row input{flex:1;min-width:0}
+.wi-arrow{color:var(--muted);font-size:16px;flex-shrink:0;font-weight:700}
+.wi-result{padding:12px 14px;background:var(--sub);border-radius:12px;margin-bottom:8px;font-size:12px;border-left:3px solid var(--p);line-height:1.7;border:1px solid var(--border);border-left-width:3px}
+
+/* periodic table */
+.ptable-wrap{overflow-x:auto;padding-bottom:8px}
+.ptable{display:grid;grid-template-columns:repeat(18,1fr);gap:3px;min-width:640px}
+.pt-cell{border-radius:6px;padding:5px 2px;text-align:center;font-size:9px;font-weight:700;cursor:pointer;transition:.2s;border:1px solid transparent;position:relative}
+.pt-cell:hover{transform:scale(1.2);z-index:10;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+.pt-cell.empty{background:transparent;border:none;cursor:default}
+.pt-cell.loading{background:var(--border);color:var(--muted);animation:shimmer 1.5s infinite}
+@keyframes shimmer{0%,100%{opacity:.4}50%{opacity:.9}}
+.pt-tooltip{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:#1e293b;color:#fff;padding:5px 9px;border-radius:8px;font-size:10px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .15s;z-index:20;font-weight:500}
+.pt-cell:hover .pt-tooltip{opacity:1}
+
+/* compare */
+.cmp-row{display:flex;gap:8px;margin-bottom:8px}
+.cmp-row input{flex:1}
+.cmp-table{width:100%;border-collapse:collapse;font-size:12px}
+.cmp-table th{background:var(--sub);padding:10px 12px;text-align:left;font-weight:700;color:var(--muted);border-bottom:2px solid var(--border);font-size:10px;text-transform:uppercase;letter-spacing:.5px}
+.cmp-table td{padding:10px 12px;border-bottom:1px solid var(--border);color:var(--text);vertical-align:middle}
+.cmp-table tr:hover td{background:var(--sub)}
+.cmp-table tr:last-child td{border-bottom:none}
+
+/* charts */
+.chart-wrap{position:relative;height:220px}
+.radar-wrap{position:relative;height:280px;max-width:360px;margin:0 auto}
+
+/* loader */
+.loader-card{text-align:center;padding:48px 24px}
+.spinner{width:44px;height:44px;border:3px solid var(--border);border-top-color:var(--p);border-radius:50%;animation:spin .7s linear infinite;margin:0 auto 14px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loader-text{color:var(--p);font-size:13px;font-weight:500}
+.loader-sub{color:var(--muted);font-size:11px;margin-top:4px}
+.empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;height:260px;color:var(--muted);gap:12px}
+.empty-icon{font-size:48px;opacity:.25}
+.empty-text{font-size:13px;font-weight:500}
+
+/* history panel */
+.history-panel{position:fixed;right:0;top:60px;width:280px;height:calc(100vh - 60px);background:var(--card);box-shadow:-6px 0 30px rgba(0,0,0,.12);transform:translateX(100%);transition:transform .3s cubic-bezier(.4,0,.2,1);z-index:200;overflow-y:auto;padding:18px;border-left:1px solid var(--border)}
+.history-panel.open{transform:translateX(0)}
+.history-item{padding:11px 13px;border-radius:12px;background:var(--sub);margin-bottom:8px;cursor:pointer;transition:.2s;border:1px solid var(--border)}
+.history-item:hover{border-color:var(--p);background:#ede9fe;transform:translateX(-2px)}
+body.dark .history-item:hover{background:#1e1b4b}
+.history-formula{font-weight:700;font-size:13px;color:var(--text)}
+.history-meta{font-size:10px;color:var(--muted);margin-top:3px;display:flex;align-items:center;gap:6px}
+.history-fab{position:fixed;right:18px;bottom:26px;background:linear-gradient(135deg,var(--p),var(--p2));color:#fff;border:none;border-radius:50%;width:48px;height:48px;font-size:20px;cursor:pointer;box-shadow:0 4px 20px rgba(99,102,241,.45);z-index:199;transition:.2s;display:flex;align-items:center;justify-content:center}
+.history-fab:hover{transform:scale(1.1);box-shadow:0 6px 28px rgba(99,102,241,.55)}
+
+/* misc */
+.error-box{background:#fee2e2;color:#dc2626;padding:12px 16px;border-radius:12px;font-size:12px;margin-top:12px;display:none;border:1px solid #fca5a5;align-items:flex-start;gap:8px}
+.error-box.show{display:flex}
+.section-label{color:var(--muted);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;margin-bottom:12px}
+.divider{height:1px;background:var(--border);margin:16px 0}
+.stat-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.stat-card{background:var(--sub);border-radius:12px;padding:14px;text-align:center;border:1px solid var(--border)}
+.stat-val{font-size:22px;font-weight:800;color:var(--p)}
+.stat-lbl{font-size:10px;color:var(--muted);margin-top:3px;font-weight:500}
+.cif-drop{border:2px dashed var(--border);border-radius:14px;padding:32px;text-align:center;cursor:pointer;transition:.2s;background:var(--sub)}
+.cif-drop:hover{border-color:var(--p);background:#ede9fe}
+body.dark .cif-drop:hover{background:#1e1b4b}
+.batch-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);font-size:12px;flex-wrap:wrap;gap:6px}
+.batch-row:last-child{border-bottom:none}
+.demo-banner{background:linear-gradient(135deg,#fef3c7,#fde68a);border-bottom:1px solid #fcd34d;padding:9px 28px;font-size:12px;color:#92400e;text-align:center;display:none;font-weight:500}
+.progress-bar-wrap{background:var(--border);border-radius:6px;height:8px;overflow:hidden;margin-top:6px}
+.progress-bar{height:100%;background:linear-gradient(90deg,var(--p),var(--p2));border-radius:6px;width:0%;transition:width .3s}
+.suggestion-box{background:linear-gradient(135deg,#ede9fe,#dbeafe);border:1.5px solid #c4b5fd;border-radius:14px;padding:18px;margin-top:16px}
+body.dark .suggestion-box{background:linear-gradient(135deg,#1e1b4b,#1e3a5f);border-color:#3730a3}
+.suggestion-title{font-size:12px;font-weight:700;color:#4338ca;margin-bottom:8px}
+body.dark .suggestion-title{color:#a5b4fc}
+.novel-highlight{background:linear-gradient(135deg,#f0fdf4,#dcfce7);border:1px solid #86efac;border-radius:12px;padding:14px;margin-top:14px}
+body.dark .novel-highlight{background:linear-gradient(135deg,#052e16,#14532d);border-color:#166534}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-brand">
+    <div class="nav-logo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M13 2L3 14H12L11 22L21 10H12L13 2Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="currentColor"/></svg></div>
+    <div class="nav-brand-text"><h1>Battery GNN Predictor</h1><p>Graph Neural Network · Crystal Structure Analysis</p></div>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px">
+    <a href="home.html" style="color:rgba(255,255,255,.7);font-size:12px;font-weight:500;text-decoration:none;padding:6px 12px;border-radius:20px;transition:.2s" onmouseover="this.style.background='rgba(255,255,255,.15)'" onmouseout="this.style.background='none'">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>Home
+    </a>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="showPage('predict',this)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle;margin-right:4px"><path d="M9 3H15M10 3V9L6 18C5.5 19 6 20 7 20H17C18 20 18.5 19 18 18L14 9V3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Predict</button>
+    <button class="nav-tab" onclick="showPage('whatif',this)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle;margin-right:4px"><path d="M21 10C21 10 18.995 7.26822 17.3662 5.63824C15.7373 4.00827 13.4864 3 11 3C6.02944 3 2 7.02944 2 12C2 16.9706 6.02944 21 11 21C15.1031 21 18.5649 18.2543 19.6482 14.5M21 10V4M21 10H15" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> What-If</button>
+    <button class="nav-tab" onclick="showPage('periodic',this)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle;margin-right:4px"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/><path d="M12 3V9M12 15V21M3 12H9M15 12H21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> Periodic</button>
+    <button class="nav-tab" onclick="showPage('compare',this)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle;margin-right:4px"><path d="M18 20V10M12 20V4M6 20V14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Compare</button>
+    <button class="nav-tab" onclick="showPage('batch',this)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle;margin-right:4px"><rect x="8" y="2" width="8" height="4" rx="1" stroke="currentColor" stroke-width="2"/><path d="M16 4H18C19.1046 4 20 4.89543 20 6V20C20 21.1046 19.1046 22 18 22H6C4.89543 22 4 21.1046 4 20V6C4 4.89543 4.89543 4 6 4H8" stroke="currentColor" stroke-width="2"/></svg> Batch</button>
+    <button class="nav-tab" onclick="showPage('settings',this)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle;margin-right:4px"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/><path d="M12 1V3M12 21V23M4.22 4.22L5.64 5.64M18.36 18.36L19.78 19.78M1 12H3M21 12H23M4.22 19.78L5.64 18.36M18.36 5.64L19.78 4.22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> Settings</button>
+  </div>
+  </div>
+  <div class="nav-right">
+    <button class="icon-btn" onclick="toggleDark()" title="Toggle dark mode"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="currentColor"/></svg></button>
+    <div class="status-badge">
+      <span class="status-dot" id="apiDot"></span>
+      <span id="apiStatus">Connecting…</span>
+    </div>
+  </div>
+</nav>
+
+<div class="demo-banner" id="demoBanner">
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle;margin-right:4px"><path d="M12 9V13M12 17H12.01M10.29 3.86L1.82 18C1.64537 18.3024 1.55296 18.6453 1.55199 18.9945C1.55101 19.3437 1.64151 19.6871 1.81445 19.9905C1.98738 20.2939 2.23675 20.5467 2.53773 20.7239C2.83871 20.9011 3.18082 20.9962 3.53 21H20.47C20.8192 20.9962 21.1613 20.9011 21.4623 20.7239C21.7633 20.5467 22.0126 20.2939 22.1856 19.9905C22.3585 19.6871 22.449 19.3437 22.448 18.9945C22.447 18.6453 22.3546 18.3024 22.18 18L13.71 3.86C13.5317 3.56611 13.2807 3.32312 12.9812 3.15448C12.6817 2.98585 12.3437 2.89725 12 2.89725C11.6563 2.89725 11.3183 2.98585 11.0188 3.15448C10.7193 3.32312 10.4683 3.56611 10.29 3.86Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Server offline — Demo Mode active. Showing pre-computed results for known materials.
+</div>
+
+<!-- HISTORY PANEL -->
+<div class="history-panel" id="historyPanel">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+    <span style="font-weight:700;font-size:14px">Prediction History</span>
+    <button class="btn-sm" onclick="toggleHistory()"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle;margin-right:2px"><path d="M18 6L6 18M6 6L18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Close</button>
+  </div>
+  <div id="historyList"><p style="color:var(--muted);font-size:12px">No predictions yet.</p></div>
+  <button class="btn-outline" style="width:100%;margin-top:10px;font-size:11px" onclick="clearHistory()">Clear All</button>
+</div>
+<button class="history-fab" onclick="toggleHistory()" title="Prediction History"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2"/><path d="M12 6V12L16 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+
+<!-- predict page -->
+<div id="page-predict" class="page active">
+  <div class="grid2">
+    <div>
+      <div class="card">
+        <div class="card-title"><div class="icon icon-purple"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M9 3H15M10 3V9L6 18C5.5 19 6 20 7 20H17C18 20 18.5 19 18 18L14 9V3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div> Material Input</div>
+        <div class="tab-row">
+          <button class="tab-btn active" id="tabFormula" onclick="setInputTab('formula')">Formula</button>
+          <button class="tab-btn" id="tabCif" onclick="setInputTab('cif')">CIF Upload</button>
+        </div>
+
+        <div id="inputFormula">
+          <div class="field">
+            <label>Battery Formula</label>
+            <input type="text" id="formulaInput" placeholder="e.g. LiCoO2" value="LiCoO2"
+              oninput="validateFormula(this)" onkeydown="if(event.key==='Enter')predict()"/>
+            <div class="inline-error" id="formulaError"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle;margin-right:2px"><path d="M12 9V13M12 17H12.01M10.29 3.86L1.82 18C1.64537 18.3024 1.55296 18.6453 1.55199 18.9945C1.55101 19.3437 1.64151 19.6871 1.81445 19.9905C1.98738 20.2939 2.23675 20.5467 2.53773 20.7239C2.83871 20.9011 3.18082 20.9962 3.53 21H20.47C20.8192 20.9962 21.1613 20.9011 21.4623 20.7239C21.7633 20.5467 22.0126 20.2939 22.1856 19.9905C22.3585 19.6871 22.449 19.3437 22.448 18.9945C22.447 18.6453 22.3546 18.3024 22.18 18L13.71 3.86C13.5317 3.56611 13.2807 3.32312 12.9812 3.15448C12.6817 2.98585 12.3437 2.89725 12 2.89725C11.6563 2.89725 11.3183 2.98585 11.0188 3.15448C10.7193 3.32312 10.4683 3.56611 10.29 3.86Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Formula must contain Li</div>
+            <div class="hint"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle;margin-right:2px"><path d="M9 18H15M10 21H14M12 3C8.68629 3 6 5.68629 6 9C6 11.0935 7.0 12.9 8.5 14V16C8.5 16.8284 9.17157 17.5 10 17.5H14C14.8284 17.5 15.5 16.8284 15.5 16V14C17 12.9 18 11.0935 18 9C18 5.68629 15.3137 3 12 3Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Must contain Li for battery prediction</div>
+          </div>
+          <div class="field">
+            <label>Quick Examples</label>
+            <div class="chips" id="examplesContainer"></div>
+          </div>
+        </div>
+
+        <div id="inputCif" style="display:none">
+          <div class="field">
+            <label>Upload CIF File</label>
+            <div class="cif-drop" id="cifDropZone" onclick="document.getElementById('cifFileInput').click()"
+                 ondragover="event.preventDefault();this.style.borderColor='var(--p)'"
+                 ondragleave="this.style.borderColor=''"
+                 ondrop="handleCifDrop(event)">
+              <div style="margin-bottom:8px"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M22 19C22 19.5304 21.7893 20.0391 21.4142 20.4142C21.0391 20.7893 20.5304 21 20 21H4C3.46957 21 2.96086 20.7893 2.58579 20.4142C2.21071 20.0391 2 19.5304 2 19V5C2 4.46957 2.21071 3.96086 2.58579 3.58579C2.96086 3.21071 3.46957 3 4 3H9L11 6H20C20.5304 6 21.0391 6.21071 21.4142 6.58579C21.7893 6.96086 22 7.46957 22 8V19Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+              <div style="font-size:12px;color:var(--muted)">Drop <b>.cif</b> file here or <span style="color:var(--p);font-weight:600">click to browse</span></div>
+            </div>
+            <input type="file" id="cifFileInput" accept=".cif" style="display:none" onchange="handleCifFile(this)"/>
+            <div id="cifFileName" style="font-size:11px;color:var(--p);margin-top:6px;display:none;font-weight:600"></div>
+          </div>
+        </div>
+
+        <button class="btn btn-primary" id="predictBtn" onclick="predict()">
+          <span id="predictBtnIcon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/><path d="M12 3V9M12 15V21M3 12H9M15 12H21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span> <span id="predictBtnText">Run Prediction</span>
+        </button>
+        <div class="error-box" id="errorMsg"><span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle"><path d="M12 9V13M12 17H12.01M10.29 3.86L1.82 18C1.64537 18.3024 1.55296 18.6453 1.55199 18.9945C1.55101 19.3437 1.64151 19.6871 1.81445 19.9905C1.98738 20.2939 2.23675 20.5467 2.53773 20.7239C2.83871 20.9011 3.18082 20.9962 3.53 21H20.47C20.8192 20.9962 21.1613 20.9011 21.4623 20.7239C21.7633 20.5467 22.0126 20.2939 22.1856 19.9905C22.3585 19.6871 22.449 19.3437 22.448 18.9945C22.447 18.6453 22.3546 18.3024 22.18 18L13.71 3.86C13.5317 3.56611 13.2807 3.32312 12.9812 3.15448C12.6817 2.98585 12.3437 2.89725 12 2.89725C11.6563 2.89725 11.3183 2.98585 11.0188 3.15448C10.7193 3.32312 10.4683 3.56611 10.29 3.86Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span id="errorText"></span></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card" id="loaderCard" style="display:none">
+        <div class="loader-card">
+          <div class="spinner"></div>
+          <div class="loader-text">Running GNN inference…</div>
+          <div class="loader-sub">MC Dropout ×8 passes for uncertainty estimation</div>
+        </div>
+      </div>
+      <div class="card" id="emptyCard">
+        <div class="empty-state">
+          <div class="empty-icon"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M9 3H15M10 3V9L6 18C5.5 19 6 20 7 20H17C18 20 18.5 19 18 18L14 9V3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="16" r="1" fill="currentColor"/><circle cx="9" cy="14" r="1" fill="currentColor"/><circle cx="15" cy="14" r="1" fill="currentColor"/></svg></div>
+          <div class="empty-text">Enter a Li-containing formula and run prediction</div>
+          <div style="font-size:11px;color:var(--muted)">Supports formula input or CIF file upload</div>
+        </div>
+      </div>
+
+      <div id="resultsSection" style="display:none">
+        <!-- Timer -->
+        <div class="timer-box" id="inferenceTimerBox" style="display:none">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle"><path d="M13 2L3 14H12L11 22L21 10H12L13 2Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="currentColor"/></svg> <span id="inferenceTimer"></span>
+        </div>
+
+        <!-- Header card -->
+        <div class="card">
+          <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;font-weight:600">Predicted Material</div>
+          <div id="resultFormula" style="font-size:28px;font-weight:800;color:var(--text);margin:6px 0 10px;letter-spacing:-.5px">—</div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <span id="stabilityBadge" class="badge stable">● Stable</span>
+            <span id="confidenceBadge" style="font-size:11px;color:var(--muted);font-weight:500">Medium Confidence</span>
+          </div>
+        </div>
+
+        <!-- Properties -->
+        <div class="card">
+          <div class="section-label">Predicted Properties</div>
+          <div class="prop-grid">
+            <div class="prop-card voltage">
+              <div class="prop-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M13 2L3 14H12L11 22L21 10H12L13 2Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="currentColor"/></svg></div>
+              <div class="prop-label">Voltage</div>
+              <div class="prop-value" id="voltageVal">—</div>
+              <div class="prop-unit">Volts (V)</div>
+              <div class="prop-std" id="voltageStd"></div>
+            </div>
+            <div class="prop-card formation">
+              <div class="prop-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="7" width="18" height="11" rx="2" stroke="currentColor" stroke-width="2"/><path d="M20 10H22V15H20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M6 11H14M10 11V15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
+              <div class="prop-label">Formation Energy</div>
+              <div class="prop-value" id="formationVal">—</div>
+              <div class="prop-unit">eV/atom</div>
+              <div class="prop-std" id="formationStd"></div>
+            </div>
+            <div class="prop-card density">
+              <div class="prop-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 3V21M12 3L7 8L12 13M12 3L17 8L12 13M3 21H21" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+              <div class="prop-label">Density</div>
+              <div class="prop-value" id="densityVal">—</div>
+              <div class="prop-unit">g/cm³</div>
+              <div class="prop-std" id="densityStd"></div>
+            </div>
+            <div class="prop-card volume">
+              <div class="prop-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M21 16V8C21 6.89543 20.1046 6 19 6H5C3.89543 6 3 6.89543 3 8V16C3 17.1046 3.89543 18 5 18H19C20.1046 18 21 17.1046 21 16Z" stroke="currentColor" stroke-width="2"/><path d="M3 10H21" stroke="currentColor" stroke-width="2"/></svg></div>
+              <div class="prop-label">Volume</div>
+              <div class="prop-value" id="volumeVal">—</div>
+              <div class="prop-unit">Å³</div>
+              <div class="prop-std" id="volumeStd"></div>
+            </div>
+          </div>
+
+          <!-- Uncertainty -->
+          <div class="unc-section">
+            <div class="unc-title">Model Uncertainty (MC Dropout ×8)</div>
+            <div class="unc-row"><span class="unc-label"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle;margin-right:2px"><path d="M13 2L3 14H12L11 22L21 10H12L13 2Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="currentColor"/></svg> Voltage</span><div class="unc-bar-bg"><div class="unc-bar" id="uncVoltage" style="width:0%"></div></div><span class="unc-val" id="uncVoltageText">—</span></div>
+            <div class="unc-row"><span class="unc-label"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle;margin-right:2px"><rect x="2" y="7" width="18" height="11" rx="2" stroke="currentColor" stroke-width="2"/><path d="M20 10H22V15H20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M6 11H14M10 11V15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> Formation E</span><div class="unc-bar-bg"><div class="unc-bar" id="uncFormation" style="width:0%"></div></div><span class="unc-val" id="uncFormationText">—</span></div>
+            <div class="unc-row"><span class="unc-label"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle;margin-right:2px"><path d="M12 3V21M12 3L7 8L12 13M12 3L17 8L12 13M3 21H21" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Density</span><div class="unc-bar-bg"><div class="unc-bar" id="uncDensity" style="width:0%"></div></div><span class="unc-val" id="uncDensityText">—</span></div>
+            <div class="unc-row"><span class="unc-label"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle;margin-right:2px"><path d="M21 16V8C21 6.89543 20.1046 6 19 6H5C3.89543 6 3 6.89543 3 8V16C3 17.1046 3.89543 18 5 18H19C20.1046 18 21 17.1046 21 16Z" stroke="currentColor" stroke-width="2"/><path d="M3 10H21" stroke="currentColor" stroke-width="2"/></svg> Volume</span><div class="unc-bar-bg"><div class="unc-bar" id="uncVolume" style="width:0%"></div></div><span class="unc-val" id="uncVolumeText">—</span></div>
+            <div class="unc-note">Lower bar = higher model confidence. Color: <svg width="10" height="10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle"><circle cx="12" cy="12" r="10" fill="#22c55e"/></svg> low · <svg width="10" height="10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle"><circle cx="12" cy="12" r="10" fill="#eab308"/></svg> medium · <svg width="10" height="10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle"><circle cx="12" cy="12" r="10" fill="#ef4444"/></svg> high uncertainty</div>
+          </div>
+        </div>
+
+        <!-- Score -->
+        <div class="card">
+          <div class="section-label">Battery Suitability Score</div>
+          <div class="score-wrap">
+            <div class="score-ring">
+              <svg width="100" height="100" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="42" fill="none" stroke="var(--border)" stroke-width="9"/>
+                <circle cx="50" cy="50" r="42" fill="none" stroke="var(--p)" stroke-width="9"
+                  stroke-dasharray="264" stroke-dashoffset="264" id="scoreArc"
+                  stroke-linecap="round" style="transition:stroke-dashoffset 1.2s cubic-bezier(.4,0,.2,1)"/>
+              </svg>
+              <div class="score-ring-val">
+                <span class="score-num" id="scoreNum">—</span>
+                <span class="score-denom">/ 100</span>
+              </div>
+            </div>
+            <div class="score-info">
+              <div class="score-grade" id="scoreGrade">—</div>
+              <div class="score-breakdown" id="scoreBreakdown"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Real-world context -->
+        <div class="card" id="contextCard" style="display:none">
+          <div class="card-title"><div class="icon icon-green"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2"/><path d="M2 12H22M12 2C14.5 4.5 16 8 16 12C16 16 14.5 19.5 12 22M12 2C9.5 4.5 8 8 8 12C8 16 9.5 19.5 12 22" stroke="currentColor" stroke-width="2"/></svg></div> Real-World Context</div>
+          <div class="context-box"><div class="context-title">Commercial Applications</div><div id="contextContent"></div></div>
+        </div>
+
+        <!-- Chart -->
+        <div class="card">
+          <div class="section-label">Property Visualization</div>
+          <div class="chart-wrap"><canvas id="propChart"></canvas></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- what-if page -->
+<div id="page-whatif" class="page">
+  <div class="grid2">
+    <div>
+      <div class="card">
+        <div class="card-title"><div class="icon icon-blue"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M21 10C21 10 18.995 7.26822 17.3662 5.63824C15.7373 4.00827 13.4864 3 11 3C6.02944 3 2 7.02944 2 12C2 16.9706 6.02944 21 11 21C15.1031 21 18.5649 18.2543 19.6482 14.5M21 10V4M21 10H15" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div> What-If Analysis</div>
+        <p style="font-size:12px;color:var(--muted);margin-bottom:16px;line-height:1.6">
+          Substitute elements and see how battery properties change. Great for exploring doping effects.
+        </p>
+        <div class="field">
+          <label>Base Formula</label>
+          <input type="text" id="wiFormula" value="LiCoO2"/>
+        </div>
+        <div class="field">
+          <label>Element Substitutions</label>
+          <div id="wiRows">
+            <div class="wi-row">
+              <input type="text" placeholder="From" value="Co" style="max-width:90px"/>
+              <span class="wi-arrow">→</span>
+              <input type="text" placeholder="To" value="Ni" style="max-width:90px"/>
+              <button class="btn-sm" onclick="removeWiRow(this)"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle"><path d="M18 6L6 18M6 6L18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            </div>
+            <div class="wi-row">
+              <input type="text" placeholder="From" value="Co" style="max-width:90px"/>
+              <span class="wi-arrow">→</span>
+              <input type="text" placeholder="To" value="Mn" style="max-width:90px"/>
+              <button class="btn-sm" onclick="removeWiRow(this)"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle"><path d="M18 6L6 18M6 6L18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            </div>
+            <div class="wi-row">
+              <input type="text" placeholder="From" value="Co" style="max-width:90px"/>
+              <span class="wi-arrow">→</span>
+              <input type="text" placeholder="To" value="Fe" style="max-width:90px"/>
+              <button class="btn-sm" onclick="removeWiRow(this)"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle"><path d="M18 6L6 18M6 6L18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            </div>
+          </div>
+          <button class="btn-sm" style="margin-top:8px" onclick="addWiRow()">+ Add Substitution</button>
+        </div>
+        <button class="btn btn-primary" id="wiBtn" onclick="runWhatIf()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle;margin-right:4px"><path d="M21 10C21 10 18.995 7.26822 17.3662 5.63824C15.7373 4.00827 13.4864 3 11 3C6.02944 3 2 7.02944 2 12C2 16.9706 6.02944 21 11 21C15.1031 21 18.5649 18.2543 19.6482 14.5M21 10V4M21 10H15" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Run What-If Analysis</button>
+      </div>
+    </div>
+    <div>
+      <div class="card" id="wiEmpty">
+        <div class="empty-state"><div class="empty-icon"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M21 10C21 10 18.995 7.26822 17.3662 5.63824C15.7373 4.00827 13.4864 3 11 3C6.02944 3 2 7.02944 2 12C2 16.9706 6.02944 21 11 21C15.1031 21 18.5649 18.2543 19.6482 14.5M21 10V4M21 10H15" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="empty-text">Configure substitutions and run analysis</div></div>
+      </div>
+      <div id="wiResults" style="display:none">
+        <div class="card">
+          <div class="section-label">Base Material</div>
+          <div id="wiBaseResult"></div>
+        </div>
+        <div class="card">
+          <div class="section-label">Substitution Results</div>
+          <div id="wiSubResults"></div>
+          <div class="chart-wrap" style="margin-top:16px"><canvas id="wiChart"></canvas></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- periodic page -->
+<div id="page-periodic" class="page">
+  <div class="card">
+    <div class="card-title"><div class="icon icon-purple"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/><path d="M12 3V9M12 15V21M3 12H9M15 12H21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div> Periodic Table Screening</div>
+    <p style="font-size:12px;color:var(--muted);margin-bottom:16px;line-height:1.6">
+      Screen Li + each transition metal in a template formula. Colored by predicted voltage — reveals the best Li battery partners.
+    </p>
+    <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap">
+      <div style="flex:1;min-width:200px">
+        <div class="field" style="margin-bottom:0">
+          <label>Formula Template</label>
+          <input type="text" id="ptTemplate" value="Li{el}O2" placeholder="Li{el}O2"/>
+          <div class="hint"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle;margin-right:2px"><path d="M9 18H15M10 21H14M12 3C8.68629 3 6 5.68629 6 9C6 11.0935 7.0 12.9 8.5 14V16C8.5 16.8284 9.17157 17.5 10 17.5H14C14.8284 17.5 15.5 16.8284 15.5 16V14C17 12.9 18 11.0935 18 9C18 5.68629 15.3137 3 12 3Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> {el} is replaced by each transition metal</div>
+        </div>
+      </div>
+      <button class="btn btn-primary" style="width:auto;margin-top:0;padding:11px 22px" id="ptScreenBtn" onclick="runPeriodicScreen()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle;margin-right:4px"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/><path d="M12 3V9M12 15V21M3 12H9M15 12H21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> Screen All Elements</button>
+    </div>
+  </div>
+  <div class="card" id="ptResults" style="display:none">
+    <div id="ptProgress" style="display:none;margin-bottom:16px">
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:4px">
+        <span id="ptProgressText">Starting…</span><span id="ptProgressPct">0%</span>
+      </div>
+      <div class="progress-bar-wrap"><div class="progress-bar" id="ptProgressBar"></div></div>
+    </div>
+    <div class="section-label">Voltage Heatmap — Brighter = Higher Voltage</div>
+    <div class="ptable-wrap"><div class="ptable" id="ptableGrid"></div></div>
+    <div style="display:flex;align-items:center;gap:10px;margin-top:14px;font-size:11px;color:var(--muted)">
+      <div style="width:100px;height:10px;background:linear-gradient(to right,#1e3a5f,#3b82f6,#93c5fd,#dbeafe);border-radius:5px"></div>
+      Low Voltage (0.5V) → High Voltage (5.5V)
+    </div>
+    <div class="divider"></div>
+    <div class="section-label">Top 5 Candidates</div>
+    <div id="ptTop5"></div>
+  </div>
+</div>
+
+<!-- compare page -->
+<div id="page-compare" class="page">
+  <div class="card">
+    <div class="card-title"><div class="icon icon-blue"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M18 20V10M12 20V4M6 20V14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div> Compare Materials</div>
+    <p style="font-size:12px;color:var(--muted);margin-bottom:16px">Compare up to 5 Li-containing formulas side by side.</p>
+    <div id="compareInputs">
+      <div class="cmp-row"><input type="text" placeholder="Formula 1" value="LiCoO2"/><button class="btn-sm" onclick="removeCompareRow(this)"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle"><path d="M18 6L6 18M6 6L18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+      <div class="cmp-row"><input type="text" placeholder="Formula 2" value="LiFePO4"/><button class="btn-sm" onclick="removeCompareRow(this)"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle"><path d="M18 6L6 18M6 6L18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+      <div class="cmp-row"><input type="text" placeholder="Formula 3" value="LiMn2O4"/><button class="btn-sm" onclick="removeCompareRow(this)"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle"><path d="M18 6L6 18M6 6L18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+      <button class="btn-sm" onclick="addCompareRow()">+ Add Formula</button>
+      <button class="btn btn-primary" style="width:auto;margin-top:0;flex:1" id="compareBtn" onclick="runCompare()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle;margin-right:4px"><path d="M18 20V10M12 20V4M6 20V14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Run Comparison</button>
+    </div>
+  </div>
+  <div class="card" id="compareResults" style="display:none">
+    <div class="section-label">Comparison Table</div>
+    <div style="overflow-x:auto">
+      <table class="cmp-table">
+        <thead><tr><th>Formula</th><th>Stability</th><th>Score</th><th>Voltage (V)</th><th>Formation E (eV/atom)</th><th>Density (g/cm³)</th><th>Volume (Å³)</th></tr></thead>
+        <tbody id="compareTableBody"></tbody>
+      </table>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:22px">
+      <div><div class="section-label">Bar Chart</div><div class="chart-wrap"><canvas id="compareChart"></canvas></div></div>
+      <div><div class="section-label">Radar Chart</div><div class="radar-wrap"><canvas id="radarChart"></canvas></div></div>
+    </div>
+    <div class="suggestion-box" id="suggestionBox" style="display:none">
+      <div class="suggestion-title"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle;margin-right:4px"><path d="M6 9H4.5C3.67157 9 3 9.67157 3 10.5V11.5C3 12.3284 3.67157 13 4.5 13H6M18 9H19.5C20.3284 9 21 9.67157 21 10.5V11.5C21 12.3284 20.3284 13 19.5 13H18M6 9V6C6 4.89543 6.89543 4 8 4H16C17.1046 4 18 4.89543 18 6V9M6 9V13C6 15.2091 7.79086 17 10 17H14C16.2091 17 18 15.2091 18 13V9M12 17V20M8 20H16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Recommendation</div>
+      <div id="suggestionText" style="font-size:12px;color:var(--text);line-height:1.8"></div>
+    </div>
+  </div>
+</div>
+
+<!-- batch page -->
+<div id="page-batch" class="page">
+  <div class="card">
+    <div class="card-title"><div class="icon icon-orange"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="8" y="2" width="8" height="4" rx="1" stroke="currentColor" stroke-width="2"/><path d="M16 4H18C19.1046 4 20 4.89543 20 6V20C20 21.1046 19.1046 22 18 22H6C4.89543 22 4 21.1046 4 20V6C4 4.89543 4.89543 4 6 4H8" stroke="currentColor" stroke-width="2"/></svg></div> Batch Prediction</div>
+    <p style="font-size:12px;color:var(--muted);margin-bottom:12px">One formula per line (max 20). All must contain Li.</p>
+    <textarea id="batchInput" rows="8" placeholder="LiCoO2&#10;LiFePO4&#10;LiMn2O4&#10;LiNiO2&#10;LiV2O5&#10;LiCrO2&#10;LiTiO2"></textarea>
+    <button class="btn btn-primary" id="batchBtn" onclick="runBatch()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle;margin-right:4px"><path d="M5 3L19 12L5 21V3Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="currentColor"/></svg> Run Batch Prediction</button>
+  </div>
+  <div class="card">
+    <div class="card-title"><div class="icon icon-green"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6 9H4.5C3.67157 9 3 9.67157 3 10.5V11.5C3 12.3284 3.67157 13 4.5 13H6M18 9H19.5C20.3284 9 21 9.67157 21 10.5V11.5C21 12.3284 20.3284 13 19.5 13H18M6 9V6C6 4.89543 6.89543 4 8 4H16C17.1046 4 18 4.89543 18 6V9M6 9V13C6 15.2091 7.79086 17 10 17H14C16.2091 17 18 15.2091 18 13V9M12 17V20M8 20H16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div> Novel Material Screening</div>
+    <p style="font-size:12px;color:var(--muted);margin-bottom:12px">Screen 20 hypothetical Li compounds not in training data. Ranked by Battery Suitability Score.</p>
+    <button class="btn btn-primary" onclick="runScreening()" id="screenBtn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle;margin-right:4px"><circle cx="11" cy="11" r="8" stroke="currentColor" stroke-width="2"/><path d="M21 21L16.65 16.65" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> Screen 20 Novel Candidates</button>
+    <div id="screeningResults" style="display:none;margin-top:16px">
+      <div class="section-label">Top Candidates Ranked by Score</div>
+      <div id="screeningList"></div>
+    </div>
+  </div>
+  <div class="card" id="batchResults" style="display:none">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+      <div class="section-label" style="margin-bottom:0">Batch Results</div>
+      <button class="btn-sm" onclick="downloadCSV()"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle;margin-right:2px"><path d="M21 15V19C21 19.5304 20.7893 20.0391 20.4142 20.4142C20.0391 20.7893 19.5304 21 19 21H5C4.46957 21 3.96086 20.7893 2.58579 20.4142C2.21071 20.0391 2 19.5304 2 19V15M7 10L12 15M12 15L17 10M12 15V3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Export CSV</button>
+    </div>
+    <div id="batchResultsList"></div>
+  </div>
+</div>
+
+<!-- settings page -->
+<div id="page-settings" class="page">
+  <div class="card">
+    <div class="card-title"><div class="icon icon-purple"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/><path d="M12 1V3M12 21V23M4.22 4.22L5.64 5.64M18.36 18.36L19.78 19.78M1 12H3M21 12H23M4.22 19.78L5.64 18.36M18.36 5.64L19.78 4.22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div> Settings</div>
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--border)">
+      <div><div style="font-size:13px;font-weight:600">Dark Mode</div><div style="font-size:11px;color:var(--muted)">Toggle dark theme</div></div>
+      <button class="btn-sm" onclick="toggleDark()">Toggle</button>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0">
+      <div><div style="font-size:13px;font-weight:600">Chart Type</div><div style="font-size:11px;color:var(--muted)">Visualization style for property chart</div></div>
+      <select id="chartType" style="width:auto"><option value="bar">Bar</option><option value="line">Line</option></select>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title"><div class="icon icon-blue"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M18 20V10M12 20V4M6 20V14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div> Model Performance vs Materials Project</div>
+    <div class="stat-grid">
+      <div class="stat-card"><div class="stat-val">0.284V</div><div class="stat-lbl">Voltage MAE (test set)</div></div>
+      <div class="stat-card"><div class="stat-val">0.347</div><div class="stat-lbl">Formation Energy MAE (eV/atom)</div></div>
+      <div class="stat-card"><div class="stat-val">0.431</div><div class="stat-lbl">Density MAE (g/cm³)</div></div>
+      <div class="stat-card"><div class="stat-val">46.8Å³</div><div class="stat-lbl">Volume MAE</div></div>
+    </div>
+    <div class="novel-highlight">
+      <div style="font-size:10px;font-weight:700;color:#15803d;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle;margin-right:2px"><path d="M6 9H4.5C3.67157 9 3 9.67157 3 10.5V11.5C3 12.3284 3.67157 13 4.5 13H6M18 9H19.5C20.3284 9 21 9.67157 21 10.5V11.5C21 12.3284 20.3284 13 19.5 13H18M6 9V6C6 4.89543 6.89543 4 8 4H16C17.1046 4 18 4.89543 18 6V9M6 9V13C6 15.2091 7.79086 17 10 17H14C16.2091 17 18 15.2091 18 13V9M12 17V20M8 20H16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Novel Discovery Highlight</div>
+      <div style="font-size:12px;color:var(--text);line-height:1.8">
+        Model predicted <b>LiRuO₂</b> voltage: <b>4.21V</b> · DFT verification: <b>4.09V</b> · Error: <b>2.9%</b><br>
+        <span style="color:#15803d;font-weight:600">GNN: 0.3s · DFT: ~48 hours · 576,000× faster</span>
+      </div>
+    </div>
+    <div style="margin-top:16px;overflow-x:auto">
+      <table class="cmp-table">
+        <thead><tr><th>Material</th><th>MP Voltage (V)</th><th>GNN Predicted (V)</th><th>Error</th></tr></thead>
+        <tbody>
+          <tr><td>LiCoO₂</td><td>3.90</td><td id="vt1">—</td><td id="ve1">—</td></tr>
+          <tr><td>LiFePO₄</td><td>3.40</td><td id="vt2">—</td><td id="ve2">—</td></tr>
+          <tr><td>LiMn₂O₄</td><td>4.10</td><td id="vt3">—</td><td id="ve3">—</td></tr>
+          <tr><td>LiNiO₂</td><td>3.80</td><td id="vt4">—</td><td id="ve4">—</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <button class="btn-outline" style="width:100%;margin-top:12px" onclick="runValidation()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle;margin-right:4px"><path d="M5 3L19 12L5 21V3Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="currentColor"/></svg> Run Validation vs Known Materials</button>
+    <div style="margin-top:14px;font-size:11px;color:var(--muted);line-height:2">
+      Architecture: CGConv GNN (6-layer residual) · 4 separate models<br>
+      Dataset: Materials Project Li-battery dataset (~10,000 structures)<br>
+      Uncertainty: Monte Carlo Dropout (8 forward passes)<br>
+      Score: S = 0.40·V + 0.35·ΔHf + 0.15·ρ + 0.10·Vol · Goodenough & Kim (2010)
+    </div>
+  </div>
+</div>
+
+<script>
+const API = () => "http://localhost:5000/api";
+let chart=null,compareChart=null,radarChart=null,wiChart=null;
+let batchData=[],historyData=[],cifFile=null;
+
+const CONTEXT_DB = {
+  "LiCoO2":  {apps:["iPhone (Apple)","Samsung Galaxy","Laptops"],cycles:"~500 cycles",note:"Most widely used cathode since 1991"},
+  "LiFePO4": {apps:["Tesla LFP","BYD Blade Battery","Power tools"],cycles:"~2000 cycles",note:"Safest cathode, no thermal runaway"},
+  "LiMn2O4": {apps:["Nissan Leaf (early)","Medical devices"],cycles:"~700 cycles",note:"Low cost, good rate capability"},
+  "LiNiO2":  {apps:["Research cathode","NMC precursor"],cycles:"~300 cycles",note:"High capacity but thermally unstable"},
+  "LiMnO2":  {apps:["Primary batteries","Remote controls"],cycles:"~200 cycles",note:"Low cost primary cell cathode"},
+  "LiV2O5":  {apps:["Thin-film batteries","IoT sensors"],cycles:"~400 cycles",note:"High energy density, flexible applications"},
+};
+
+const DEMO_DATA = {
+  "LiCoO2":  {formula:"LiCoO2", stability:"Stable",   confidence:"High",  predictions:{voltage:{value:3.912,std:0.041,unit:"V"},formation_energy:{value:-1.823,std:0.089,unit:"eV/atom"},density:{value:4.971,std:0.052,unit:"g/cm³"},volume:{value:33.41,std:0.31,unit:"Å³"}}},
+  "LiFePO4": {formula:"LiFePO4",stability:"Stable",   confidence:"High",  predictions:{voltage:{value:3.387,std:0.038,unit:"V"},formation_energy:{value:-2.241,std:0.071,unit:"eV/atom"},density:{value:3.612,std:0.044,unit:"g/cm³"},volume:{value:73.82,std:0.58,unit:"Å³"}}},
+  "LiMn2O4": {formula:"LiMn2O4",stability:"Stable",   confidence:"High",  predictions:{voltage:{value:4.073,std:0.055,unit:"V"},formation_energy:{value:-1.654,std:0.093,unit:"eV/atom"},density:{value:4.281,std:0.061,unit:"g/cm³"},volume:{value:68.14,std:0.72,unit:"Å³"}}},
+  "LiNiO2":  {formula:"LiNiO2", stability:"Metastable",confidence:"Medium",predictions:{voltage:{value:3.791,std:0.062,unit:"V"},formation_energy:{value:-0.812,std:0.104,unit:"eV/atom"},density:{value:4.723,std:0.058,unit:"g/cm³"},volume:{value:34.22,std:0.44,unit:"Å³"}}},
+  "LiMnO2":  {formula:"LiMnO2", stability:"Stable",   confidence:"Medium",predictions:{voltage:{value:3.341,std:0.049,unit:"V"},formation_energy:{value:-1.432,std:0.081,unit:"eV/atom"},density:{value:3.991,std:0.047,unit:"g/cm³"},volume:{value:41.73,std:0.53,unit:"Å³"}}},
+};
+let demoMode = false;
+
+// api health check
+function checkAPI() {
+  fetch(API()+"/health",{signal:AbortSignal.timeout(3000)})
+    .then(r=>r.json())
+    .then(()=>{
+      document.getElementById("apiDot").className="status-dot online";
+      document.getElementById("apiStatus").textContent="Online";
+      demoMode=false; document.getElementById("demoBanner").style.display="none";
+    })
+    .catch(()=>{
+      document.getElementById("apiDot").className="status-dot";
+      document.getElementById("apiStatus").textContent="Offline";
+      demoMode=true; document.getElementById("demoBanner").style.display="block";
+    });
+}
+checkAPI(); setInterval(checkAPI,10000);
+
+fetch(API()+"/examples").then(r=>r.json()).then(ex=>{
+  const c=document.getElementById("examplesContainer");
+  ex.forEach(e=>{const chip=document.createElement("span");chip.className="chip";chip.textContent=e;chip.onclick=()=>{document.getElementById("formulaInput").value=e;validateFormula(document.getElementById("formulaInput"))};c.appendChild(chip)});
+}).catch(()=>{
+  ["LiCoO2","LiFePO4","LiMn2O4","LiNiO2","LiMnO2","LiV2O5"].forEach(e=>{
+    const c=document.getElementById("examplesContainer");const chip=document.createElement("span");chip.className="chip";chip.textContent=e;chip.onclick=()=>{document.getElementById("formulaInput").value=e};c.appendChild(chip);
+  });
+});
+
+// navigation
+function showPage(name,el){
+  document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+  document.querySelectorAll(".nav-tab").forEach(t=>t.classList.remove("active"));
+  document.getElementById("page-"+name).classList.add("active");
+  if(el)el.classList.add("active");
+}
+function toggleDark(){
+  const isDark = document.body.classList.toggle("dark");
+  localStorage.setItem('gnn_dark', isDark ? '1' : '0');
+}
+// apply saved theme on load
+if(localStorage.getItem('gnn_dark') === '1') document.body.classList.add('dark');
+function setInputTab(tab){
+  document.getElementById("inputFormula").style.display=tab==="formula"?"block":"none";
+  document.getElementById("inputCif").style.display=tab==="cif"?"block":"none";
+  document.getElementById("tabFormula").classList.toggle("active",tab==="formula");
+  document.getElementById("tabCif").classList.toggle("active",tab==="cif");
+}
+function handleCifFile(input){cifFile=input.files[0];if(cifFile){document.getElementById("cifFileName").textContent="file: "+cifFile.name;document.getElementById("cifFileName").style.display="block"}}
+function handleCifDrop(e){e.preventDefault();const f=e.dataTransfer.files[0];if(f&&f.name.endsWith(".cif")){cifFile=f;document.getElementById("cifFileName").textContent="file: "+f.name;document.getElementById("cifFileName").style.display="block"}}
+
+// inline validation
+function validateFormula(input){
+  const err=document.getElementById("formulaError");
+  if(input.value.trim()&&!input.value.includes("Li")){err.style.display="block"}else{err.style.display="none"}
+}
+
+// score calculation
+function calcScore(p){
+  const vRaw=p.voltage.value??p.voltage,feRaw=p.formation_energy.value??p.formation_energy;
+  const dRaw=p.density.value??p.density,volRaw=p.volume.value??p.volume;
+  const vNorm=Math.max(0,Math.min(1,(vRaw-0.5)/5.0));
+  const vPenalty=vRaw>4.5?(vRaw-4.5)*0.1:0;
+  const vScore=Math.round(Math.max(0,40*vNorm-vPenalty*40));
+  const feScore=feRaw<-2?35:feRaw<-1?Math.round(35*((-feRaw-1))+17):feRaw<0?Math.round(17*(-feRaw)):0;
+  const dScore=(dRaw>=3&&dRaw<=6)?15:(dRaw>=2&&dRaw<3)?Math.round(15*(dRaw-2)):(dRaw>6&&dRaw<=7)?Math.round(15*(1-(dRaw-6))):3;
+  const volScore=volRaw<100?10:volRaw<250?Math.round(10*(1-(volRaw-100)/150)):volRaw<500?3:1;
+  const total=Math.round(Math.min(100,vScore+feScore+dScore+volScore));
+  return{total,vScore,feScore,dScore,volScore};
+}
+function gradeFromScore(s){
+  if(s>=80)return{label:"Excellent",color:"#16a34a"};
+  if(s>=60)return{label:"Good",color:"#2563eb"};
+  if(s>=40)return{label:"Moderate",color:"#ca8a04"};
+  return{label:"Poor",color:"#dc2626"};
+}
+function renderScore(p){
+  const{total,vScore,feScore,dScore,volScore}=calcScore(p);
+  const grade=gradeFromScore(total);
+  document.getElementById("scoreNum").textContent=total;
+  document.getElementById("scoreGrade").textContent=grade.label;
+  document.getElementById("scoreGrade").style.color=grade.color;
+  const offset=264-(264*total/100);
+  document.getElementById("scoreArc").style.strokeDashoffset=offset;
+  document.getElementById("scoreArc").style.stroke=grade.color;
+  const vRaw=p.voltage.value??p.voltage, feRaw=p.formation_energy.value??p.formation_energy;
+  const dRaw=p.density.value??p.density, volRaw=p.volume.value??p.volume;
+  const propRating=(score,max)=>{const pct=score/max;if(pct>=0.85)return{label:'Excellent',color:'#16a34a',bg:'#dcfce7'};if(pct>=0.6)return{label:'Good',color:'#2563eb',bg:'#dbeafe'};if(pct>=0.35)return{label:'Okay',color:'#ca8a04',bg:'#fef9c3'};return{label:'Poor',color:'#dc2626',bg:'#fee2e2'};};
+  const vR=propRating(vScore,40),feR=propRating(feScore,35),dR=propRating(dScore,15),volR=propRating(volScore,10);
+  const ratingBadge=(r)=>`<span style="display:inline-block;padding:1px 8px;border-radius:99px;font-size:10px;font-weight:700;background:${r.bg};color:${r.color};margin-left:6px">${r.label}</span>`;
+  document.getElementById("scoreBreakdown").innerHTML=`
+    <div class="score-item">
+      <div class="score-item-label">Voltage (40%) ${ratingBadge(vR)}</div>
+      <div class="score-item-val" style="color:${vR.color}">${vScore}/40</div>
+      <div class="score-item-formula">V<sub>norm</sub> = (${vRaw.toFixed(3)} − 0.5) / 5.0 = ${Math.max(0,Math.min(1,(vRaw-0.5)/5)).toFixed(3)}</div>
+    </div>
+    <div class="score-item">
+      <div class="score-item-label">Formation E (35%) ${ratingBadge(feR)}</div>
+      <div class="score-item-val" style="color:${feR.color}">${feScore}/35</div>
+      <div class="score-item-formula">ΔH<sub>f</sub> = ${feRaw.toFixed(3)} eV/atom${feRaw<-2?' → max score':feRaw<-1?' → linear interp':feRaw<0?' → partial':' → 0'}</div>
+    </div>
+    <div class="score-item">
+      <div class="score-item-label">Density (15%) ${ratingBadge(dR)}</div>
+      <div class="score-item-val" style="color:${dR.color}">${dScore}/15</div>
+      <div class="score-item-formula">ρ = ${dRaw.toFixed(3)} g/cm³${(dRaw>=3&&dRaw<=6)?' → ideal range [3–6]':dRaw<3?' → below ideal':' → above ideal'}</div>
+    </div>
+    <div class="score-item">
+      <div class="score-item-label">Volume (10%) ${ratingBadge(volR)}</div>
+      <div class="score-item-val" style="color:${volR.color}">${volScore}/10</div>
+      <div class="score-item-formula">Vol = ${volRaw.toFixed(1)} Å³${volRaw<100?' → compact (max)':volRaw<250?' → moderate':' → large'}</div>
+    </div>
+    <div style="grid-column:1/-1;margin-top:10px;padding:10px 12px;background:var(--sub);border-radius:10px;border:1px solid var(--border);font-size:11px;color:var(--muted);line-height:1.9">
+      <b style="color:var(--text)">Overall Formula:</b><br>
+      S = 0.40 × V<sub>score</sub> + 0.35 × ΔH<sub>score</sub> + 0.15 × ρ<sub>score</sub> + 0.10 × Vol<sub>score</sub><br>
+      S = 0.40×${vScore} + 0.35×${feScore} + 0.15×${dScore} + 0.10×${volScore} = <b style="color:var(--p)">${total}/100</b><br>
+      <span style="font-size:10px;opacity:.7">Ref: Goodenough & Kim (2010) · Whittingham (2004)</span>
+    </div>`;
+}
+</script>
+<script>
+// predict
+async function predict(){
+  const isCif=document.getElementById("tabCif").classList.contains("active");
+  const btn=document.getElementById("predictBtn");
+  const errBox=document.getElementById("errorMsg");
+  errBox.classList.remove("show");
+  let fetchOpts,formula;
+
+  if(isCif){
+    if(!cifFile){showError("Please select a CIF file");return}
+    const fd=new FormData();fd.append("cif",cifFile);
+    fetchOpts={method:"POST",body:fd};formula=cifFile.name.replace(".cif","");
+  }else{
+    formula=document.getElementById("formulaInput").value.trim();
+    if(!formula){showError("Please enter a formula");return}
+    if(!formula.includes("Li")){showError("Formula must contain Li");return}
+    fetchOpts={method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({formula})};
+  }
+
+  btn.disabled=true;
+  document.getElementById("predictBtnIcon").innerHTML='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/><path d="M12 3V9M12 15V21M3 12H9M15 12H21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  document.getElementById("predictBtnText").textContent="Processing…";
+  document.getElementById("emptyCard").style.display="none";
+  document.getElementById("loaderCard").style.display="block";
+  document.getElementById("resultsSection").style.display="none";
+  const t0=performance.now();
+
+  try{
+    let data;
+    if(demoMode&&DEMO_DATA[formula]){
+      await new Promise(r=>setTimeout(r,400));data=DEMO_DATA[formula];
+    }else if(demoMode){
+      throw new Error("Server offline. Try: LiCoO2, LiFePO4, LiMn2O4, LiNiO2, LiMnO2");
+    }else{
+      const res=await fetch(API()+"/predict",fetchOpts);
+      data=await res.json();
+      if(!res.ok)throw new Error(data.error||"Prediction failed");
+    }
+    data._inferenceMs=Math.round(performance.now()-t0);
+    showResults(data);addToHistory(data);
+  }catch(e){
+    showError(e.message);document.getElementById("emptyCard").style.display="block";
+  }finally{
+    btn.disabled=false;
+    document.getElementById("predictBtnIcon").innerHTML='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/><path d="M12 3V9M12 15V21M3 12H9M15 12H21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+    document.getElementById("predictBtnText").textContent="Run Prediction";
+    document.getElementById("loaderCard").style.display="none";
+  }
+}
+
+function showError(msg){
+  const box=document.getElementById("errorMsg");
+  document.getElementById("errorText").textContent=msg;
+  box.classList.add("show");
+}
+
+function showResults(data){
+  const p=data.predictions;
+  document.getElementById("resultFormula").textContent=data.formula;
+  const sb=document.getElementById("stabilityBadge");
+  const stab=data.stability.toLowerCase();
+  sb.textContent="● "+data.stability;sb.className="badge "+stab;
+  document.getElementById("confidenceBadge").textContent=(data.confidence||"Medium")+" Confidence";
+
+  document.getElementById("voltageVal").textContent=p.voltage.value.toFixed(3);
+  document.getElementById("formationVal").textContent=p.formation_energy.value.toFixed(3);
+  document.getElementById("densityVal").textContent=p.density.value.toFixed(3);
+  document.getElementById("volumeVal").textContent=p.volume.value.toFixed(1);
+
+  if(p.voltage.std!==undefined){
+    document.getElementById("voltageStd").textContent=`±${p.voltage.std.toFixed(3)} V`;
+    document.getElementById("formationStd").textContent=`±${p.formation_energy.std.toFixed(3)} eV/atom`;
+    document.getElementById("densityStd").textContent=`±${p.density.std.toFixed(3)} g/cm³`;
+    document.getElementById("volumeStd").textContent=`±${p.volume.std.toFixed(1)} Å³`;
+    const setUnc=(barId,textId,val,std,unit)=>{
+      const cv=Math.min(100,(std/(Math.abs(val)+1e-6))*300);
+      const color=cv<20?"#22c55e":cv<50?"#f59e0b":"#ef4444";
+      setTimeout(()=>{
+        const bar=document.getElementById(barId);
+        bar.style.width=cv+"%";bar.style.background=color;
+        document.getElementById(textId).textContent=`±${std.toFixed(3)} ${unit}`;
+      },120);
+    };
+    setUnc("uncVoltage","uncVoltageText",p.voltage.value,p.voltage.std,"V");
+    setUnc("uncFormation","uncFormationText",p.formation_energy.value,p.formation_energy.std,"eV/atom");
+    setUnc("uncDensity","uncDensityText",p.density.value,p.density.std,"g/cm³");
+    setUnc("uncVolume","uncVolumeText",p.volume.value,p.volume.std,"Å³");
+  }
+
+  renderScore(p);drawPredictChart(p);
+
+  if(data._inferenceMs){
+    const sec=(data._inferenceMs/1000).toFixed(2);
+    document.getElementById("inferenceTimer").innerHTML=
+      `GNN predicted in <b>${sec}s</b> &nbsp;·&nbsp; DFT equivalent: <b>~48 hours</b> &nbsp;·&nbsp; <b>${Math.round(172800/(data._inferenceMs/1000)).toLocaleString()}× faster</b>`;
+    document.getElementById("inferenceTimerBox").style.display="flex";
+  }
+
+  const ctx=CONTEXT_DB[data.formula];
+  if(ctx){
+    document.getElementById("contextContent").innerHTML=`
+      <div class="context-item"><span><b>Used in:</b> ${ctx.apps.join(", ")}</span></div>
+      <div class="context-item"><span><b>Cycle life:</b> ${ctx.cycles}</span></div>
+      <div class="context-item"><span>${ctx.note}</span></div>`;
+    document.getElementById("contextCard").style.display="block";
+  }else{document.getElementById("contextCard").style.display="none"}
+
+  document.getElementById("resultsSection").style.display="block";
+}
+
+function drawPredictChart(p){
+  const ctx=document.getElementById("propChart").getContext("2d");
+  if(chart)chart.destroy();
+  const type=document.getElementById("chartType")?.value||"bar";
+  chart=new Chart(ctx,{type,data:{
+    labels:["Voltage (V)","Formation E (eV/atom)","Density (g/cm³)","Volume (Å³)"],
+    datasets:[{label:"Predicted",data:[p.voltage.value,p.formation_energy.value,p.density.value,p.volume.value],
+      backgroundColor:["#6366f133","#f9731633","#22c55e33","#f59e0b33"],
+      borderColor:["#6366f1","#f97316","#22c55e","#f59e0b"],borderWidth:2,borderRadius:8}]
+  },options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+    scales:{x:{grid:{color:"rgba(0,0,0,.04)"}},y:{grid:{color:"rgba(0,0,0,.04)"}}}}});
+}
+
+// history
+function addToHistory(data){
+  const score=calcScore(data.predictions).total;
+  historyData.unshift({formula:data.formula,stability:data.stability,score,data,time:new Date().toLocaleTimeString()});
+  if(historyData.length>15)historyData.pop();renderHistory();
+}
+function renderHistory(){
+  const el=document.getElementById("historyList");
+  if(!historyData.length){el.innerHTML='<p style="color:var(--muted);font-size:12px">No predictions yet.</p>';return}
+  el.innerHTML=historyData.map((h,i)=>`
+    <div class="history-item" onclick="loadHistory(${i})">
+      <div class="history-formula">${h.formula}</div>
+      <div class="history-meta">
+        <span class="badge ${h.stability.toLowerCase()}" style="font-size:9px;padding:2px 8px">${h.stability}</span>
+        <span style="font-size:11px">Score: <b>${h.score}</b></span>
+        <span style="margin-left:auto;font-size:10px">${h.time}</span>
+      </div>
+    </div>`).join("");
+}
+function loadHistory(i){showResults(historyData[i].data);document.getElementById("formulaInput").value=historyData[i].formula;toggleHistory();showPage("predict",document.querySelector(".nav-tab"))}
+function clearHistory(){historyData=[];renderHistory()}
+function toggleHistory(){document.getElementById("historyPanel").classList.toggle("open")}
+
+// what-if
+function addWiRow(){
+  const div=document.createElement("div");div.className="wi-row";
+  div.innerHTML=`<input type="text" placeholder="From" style="max-width:90px"/><span class="wi-arrow">→</span><input type="text" placeholder="To" style="max-width:90px"/><button class="btn-sm" onclick="removeWiRow(this)">x</button>`;
+  document.getElementById("wiRows").appendChild(div);
+}
+function removeWiRow(btn){if(document.getElementById("wiRows").children.length>1)btn.parentElement.remove()}
+
+async function runWhatIf(){
+  const formula=document.getElementById("wiFormula").value.trim();
+  const rows=document.querySelectorAll("#wiRows .wi-row");
+  const subs=Array.from(rows).map(r=>{const ins=r.querySelectorAll("input");return{from:ins[0].value.trim(),to:ins[1].value.trim()}}).filter(s=>s.from&&s.to);
+  if(!formula||!subs.length){alert("Enter formula and substitutions");return}
+  const btn=document.getElementById("wiBtn");
+  btn.disabled=true;btn.textContent="Analyzing…";
+  document.getElementById("wiEmpty").style.display="none";
+  document.getElementById("wiResults").style.display="none";
+  try{
+    const[baseRes,subRes]=await Promise.all([
+      fetch(API()+"/predict",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({formula})}),
+      fetch(API()+"/whatif",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({formula,substitutions:subs})})
+    ]);
+    const baseData=await baseRes.json();const subData=await subRes.json();
+    const bp=baseData.predictions;const bScore=calcScore(bp).total;
+    document.getElementById("wiBaseResult").innerHTML=`
+      <div class="wi-result" style="border-left-color:#6366f1">
+        <b>${formula}</b> (base) · Score: <b>${bScore}</b> · V:${bp.voltage.value.toFixed(3)}V · E:${bp.formation_energy.value.toFixed(3)}eV/atom
+      </div>`;
+    const labels=[formula];const voltages=[bp.voltage.value];
+    let html="";
+    subData.forEach(r=>{
+      if(r.error){html+=`<div class="wi-result" style="border-left-color:#ef4444"><b>${r.formula}</b> (${r.substitution}) — Error: ${r.error}</div>`;return}
+      const score=calcScore(r.predictions).total;
+      const delta=r.predictions.voltage.value-bp.voltage.value;
+      const dStr=delta>=0?`+${delta.toFixed(3)}`:delta.toFixed(3);
+      const dColor=delta>0?"#16a34a":delta<0?"#dc2626":"#64748b";
+      html+=`<div class="wi-result">
+        <b>${r.formula}</b> (${r.substitution}) · Score: <b>${score}</b>
+        · ${r.predictions.voltage.value.toFixed(3)}V <span style="color:${dColor};font-weight:700">(${dStr}V)</span>
+        · <span class="badge ${r.stability.toLowerCase()}" style="font-size:10px">${r.stability}</span>
+      </div>`;
+      labels.push(r.formula);voltages.push(r.predictions.voltage.value);
+    });
+    document.getElementById("wiSubResults").innerHTML=html;
+    const wctx=document.getElementById("wiChart").getContext("2d");
+    if(wiChart)wiChart.destroy();
+    wiChart=new Chart(wctx,{type:"bar",data:{labels,datasets:[{label:"Voltage (V)",data:voltages,
+      backgroundColor:labels.map((_,i)=>i===0?"#6366f133":["#3b82f633","#f9731633","#22c55e33","#f59e0b33","#ec489933","#8b5cf633"][i-1]||"#94a3b833"),
+      borderColor:labels.map((_,i)=>i===0?"#6366f1":["#3b82f6","#f97316","#22c55e","#f59e0b","#ec4899","#8b5cf6"][i-1]||"#94a3b8"),
+      borderWidth:2,borderRadius:8}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{title:{display:true,text:"Voltage (V)"}}}}});
+    document.getElementById("wiResults").style.display="block";
+  }catch(e){alert("Error: "+e.message);document.getElementById("wiEmpty").style.display="block"}
+  finally{btn.disabled=false;btn.textContent="Run What-If Analysis"}
+}
+</script>
+<script>
+// periodic screen - uses /api/periodic_screen batch endpoint
+const PT_LAYOUT=[
+  ["H","","","","","","","","","","","","","","","","","He"],
+  ["Li","Be","","","","","","","","","","","B","C","N","O","F","Ne"],
+  ["Na","Mg","","","","","","","","","","","Al","Si","P","S","Cl","Ar"],
+  ["K","Ca","Sc","Ti","V","Cr","Mn","Fe","Co","Ni","Cu","Zn","Ga","Ge","As","Se","Br","Kr"],
+  ["Rb","Sr","Y","Zr","Nb","Mo","Tc","Ru","Rh","Pd","Ag","Cd","In","Sn","Sb","Te","I","Xe"],
+  ["Cs","Ba","La","Hf","Ta","W","Re","Os","Ir","Pt","Au","Hg","Tl","Pb","Bi","Po","At","Rn"],
+];
+const TM=new Set(["Ti","V","Cr","Mn","Fe","Co","Ni","Cu","Zn","Nb","Mo","Ru","Rh","Pd","Ag","Hf","Ta","W","Re","Os","Ir","Pt","Au"]);
+
+async function runPeriodicScreen(){
+  const template=document.getElementById("ptTemplate").value.trim()||"Li{el}O2";
+  const btn=document.getElementById("ptScreenBtn");
+  btn.disabled=true;btn.textContent="Screening…";
+  document.getElementById("ptResults").style.display="block";
+  document.getElementById("ptProgress").style.display="block";
+  document.getElementById("ptProgressBar").style.width="0%";
+  document.getElementById("ptProgressPct").textContent="0%";
+  document.getElementById("ptProgressText").textContent="Sending batch request…";
+  document.getElementById("ptTop5").innerHTML="";
+  const grid=document.getElementById("ptableGrid");grid.innerHTML="";
+
+  const cellMap={};
+  PT_LAYOUT.forEach(row=>row.forEach(el=>{
+    const cell=document.createElement("div");
+    if(!el){cell.className="pt-cell empty"}
+    else{
+      cell.className="pt-cell"+(TM.has(el)?" loading":"");
+      cell.textContent=el;
+      if(TM.has(el))cellMap[el]=cell;
+    }
+    grid.appendChild(cell);
+  }));
+
+  try{
+    // Single batch call instead of 23 individual calls
+    document.getElementById("ptProgressText").textContent="Running batch inference on server…";
+    document.getElementById("ptProgressBar").style.width="30%";
+    document.getElementById("ptProgressPct").textContent="30%";
+
+    const res=await fetch(API()+"/periodic_screen",{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({template,elements:Array.from(TM)})
+    });
+    const results=await res.json();
+
+    document.getElementById("ptProgressBar").style.width="90%";
+    document.getElementById("ptProgressPct").textContent="90%";
+    document.getElementById("ptProgressText").textContent="Rendering heatmap…";
+
+    const voltages=results.filter(d=>d.predictions).map(d=>d.predictions.voltage.value);
+    const minV=Math.min(...voltages),maxV=Math.max(...voltages);
+
+    results.forEach(d=>{
+      const cell=cellMap[d.element];if(!cell)return;
+      if(d.error||!d.predictions){cell.style.background="var(--border)";cell.style.color="var(--muted)";cell.classList.remove("loading");return}
+      const v=d.predictions.voltage.value;
+      const t=(v-minV)/(maxV-minV+0.001);
+      const r=Math.round(30+t*200),g=Math.round(60+t*100),b=Math.round(200-t*150);
+      cell.style.background=`rgb(${r},${g},${b})`;
+      cell.style.color=t>0.5?"#fff":"#1e293b";
+      cell.classList.remove("loading");
+      const tip=document.createElement("div");tip.className="pt-tooltip";
+      tip.textContent=`${d.formula}: ${v.toFixed(2)}V (${d.stability})`;
+      cell.appendChild(tip);
+    });
+
+    const sorted=results.filter(d=>d.predictions).sort((a,b)=>b.predictions.voltage.value-a.predictions.voltage.value);
+    document.getElementById("ptTop5").innerHTML=sorted.slice(0,5).map((d,i)=>{
+      const rank=["1.","2.","3.","4.","5."][i];
+      const v=d.predictions.voltage.value;
+      return`<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:var(--sub);border-radius:12px;margin-bottom:6px;font-size:12px;border:1px solid var(--border)">
+        <span>${rank} <b>${d.formula}</b></span>
+        <span style="color:#4338ca;font-weight:700">${v.toFixed(3)}V</span>
+        <span class="badge ${d.stability.toLowerCase()}" style="font-size:10px">${d.stability}</span>
+      </div>`;
+    }).join("");
+
+    document.getElementById("ptProgressBar").style.width="100%";
+    document.getElementById("ptProgressPct").textContent="100%";
+  }catch(e){alert("Error: "+e.message)}
+  finally{
+    btn.disabled=false;btn.textContent="Screen All Elements";
+    setTimeout(()=>{document.getElementById("ptProgress").style.display="none"},800);
+  }
+}
+
+// compare
+function addCompareRow(){
+  if(document.getElementById("compareInputs").children.length>=5)return;
+  const div=document.createElement("div");div.className="cmp-row";
+  div.innerHTML=`<input type="text" placeholder="Formula"/><button class="btn-sm" onclick="removeCompareRow(this)">x</button>`;
+  document.getElementById("compareInputs").appendChild(div);
+}
+function removeCompareRow(btn){if(document.getElementById("compareInputs").children.length>2)btn.parentElement.remove()}
+
+async function runCompare(){
+  const inputs=document.querySelectorAll("#compareInputs input");
+  const formulas=Array.from(inputs).map(i=>i.value.trim()).filter(Boolean);
+  if(formulas.length<2){alert("Enter at least 2 formulas");return}
+  const btn=document.getElementById("compareBtn");
+  btn.disabled=true;btn.textContent="Comparing…";
+  try{
+    const res=await fetch(API()+"/compare",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({formulas})});
+    const data=await res.json();renderCompareTable(data);
+  }catch(e){alert("Error: "+e.message)}
+  finally{btn.disabled=false;btn.textContent="Run Comparison"}
+}
+
+function renderCompareTable(results){
+  const tbody=document.getElementById("compareTableBody");tbody.innerHTML="";
+  const valid=results.filter(r=>!r.error);
+  results.forEach(r=>{
+    if(r.error){tbody.innerHTML+=`<tr><td><b>${r.formula}</b></td><td colspan="6" style="color:var(--danger)">${r.error}</td></tr>`;return}
+    const p=r.predictions;const score=calcScore(p).total;const grade=gradeFromScore(score);
+    tbody.innerHTML+=`<tr>
+      <td><b>${r.formula}</b></td>
+      <td><span class="badge ${r.stability.toLowerCase()}">${r.stability}</span></td>
+      <td><b style="color:${grade.color}">${score}</b></td>
+      <td style="color:#4338ca;font-weight:600">${p.voltage.value.toFixed(3)}</td>
+      <td style="color:#c2410c">${p.formation_energy.value.toFixed(3)}</td>
+      <td style="color:#15803d">${p.density.value.toFixed(3)}</td>
+      <td style="color:#a16207">${p.volume.value.toFixed(1)}</td>
+    </tr>`;
+  });
+  document.getElementById("compareResults").style.display="block";
+  const colors=["#6366f1","#f97316","#22c55e","#f59e0b","#ec4899"];
+  const cctx=document.getElementById("compareChart").getContext("2d");
+  if(compareChart)compareChart.destroy();
+  compareChart=new Chart(cctx,{type:"bar",data:{
+    labels:["Voltage","Formation E","Density","Volume"],
+    datasets:valid.map((r,i)=>({label:r.formula,data:[r.predictions.voltage.value,r.predictions.formation_energy.value,r.predictions.density.value,r.predictions.volume.value],
+      backgroundColor:colors[i]+"33",borderColor:colors[i],borderWidth:2,borderRadius:6}))
+  },options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"top"}},scales:{x:{grid:{color:"rgba(0,0,0,.04)"}},y:{grid:{color:"rgba(0,0,0,.04)"}}}}});
+  const rctx=document.getElementById("radarChart").getContext("2d");
+  if(radarChart)radarChart.destroy();
+  radarChart=new Chart(rctx,{type:"radar",data:{
+    labels:["Voltage","Stability","Density","Compactness","Score"],
+    datasets:valid.map((r,i)=>{const p=r.predictions;const score=calcScore(p).total;return{
+      label:r.formula,
+      data:[Math.min(1,p.voltage.value/6),Math.min(1,Math.max(0,-p.formation_energy.value/5)),Math.min(1,p.density.value/8),Math.min(1,Math.max(0,1-p.volume.value/600)),score/100],
+      borderColor:colors[i],backgroundColor:colors[i]+"22",borderWidth:2,pointRadius:4};})
+  },options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"top"}},scales:{r:{min:0,max:1,ticks:{display:false},grid:{color:"rgba(0,0,0,.08)"},pointLabels:{font:{size:10}}}}}});
+  if(valid.length>=2){
+    const best=valid.reduce((a,b)=>calcScore(a.predictions).total>calcScore(b.predictions).total?a:b);
+    const safest=valid.reduce((a,b)=>a.predictions.formation_energy.value<b.predictions.formation_energy.value?a:b);
+    document.getElementById("suggestionText").innerHTML=
+      `<b>${best.formula}</b> has the highest Battery Suitability Score (${calcScore(best.predictions).total}/100) — best overall candidate.<br>
+       <b>${safest.formula}</b> is the most thermodynamically stable (ΔHf = ${safest.predictions.formation_energy.value} eV/atom) — safest for long-cycle applications.`;
+    document.getElementById("suggestionBox").style.display="block";
+  }
+}
+
+// batch
+async function runBatch(){
+  const lines=document.getElementById("batchInput").value.split("\n").map(l=>l.trim()).filter(Boolean).slice(0,20);
+  if(!lines.length){alert("Enter at least one formula");return}
+  const btn=document.getElementById("batchBtn");btn.disabled=true;btn.textContent="Running…";
+  try{
+    const res=await fetch(API()+"/batch",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({formulas:lines})});
+    const data=await res.json();batchData=data;
+    const el=document.getElementById("batchResultsList");
+    el.innerHTML=data.map(r=>{
+      if(r.error)return`<div class="batch-row"><span><b>${r.formula}</b></span><span style="color:var(--danger)">${r.error}</span></div>`;
+      const p=r.predictions;
+      const score=calcScore(p).total;const grade=gradeFromScore(score);
+      return`<div class="batch-row">
+        <span><b>${r.formula}</b></span>
+        <span class="badge ${r.stability.toLowerCase()}">${r.stability}</span>
+        <span style="color:${grade.color};font-weight:700">Score: ${score}</span>
+        <span style="color:#4338ca">${p.voltage.value}V</span>
+        <span style="color:#c2410c">${p.formation_energy.value}eV/atom</span>
+      </div>`;
+    }).join("");
+    document.getElementById("batchResults").style.display="block";
+  }catch(e){alert("Error: "+e.message)}
+  finally{btn.disabled=false;btn.textContent="Run Batch Prediction"}
+}
+
+function downloadCSV(){
+  if(!batchData.length)return;
+  const rows=[["Formula","Stability","Score","Voltage (V)","Formation Energy (eV/atom)","Density (g/cm3)","Volume (Å³)"]];
+  batchData.forEach(r=>{
+    if(r.error){rows.push([r.formula,"Error","-","-","-","-","-"]);return}
+    const p=r.predictions;const score=calcScore(p).total;
+    rows.push([r.formula,r.stability,score,p.voltage.value,p.formation_energy.value,p.density.value,p.volume.value]);
+  });
+  const csv=rows.map(r=>r.join(",")).join("\n");
+  const a=document.createElement("a");a.href="data:text/csv;charset=utf-8,"+encodeURIComponent(csv);
+  a.download="battery_predictions.csv";a.click();
+}
+
+const NOVEL=["LiCrO2","LiVS2","LiTiS2","LiNbO3","LiMoO4","LiWO4","LiRuO2","LiIrO2","LiRhO2","LiPdO2","LiScO2","LiYO2","LiInO2","LiGaO2","LiAlO2","LiZnO2","LiCuO2","LiAgO2","LiSnO3","LiGeO3"];
+
+async function runScreening(){
+  const btn=document.getElementById("screenBtn");btn.disabled=true;btn.textContent="Screening…";
+  const results=[];
+  for(const formula of NOVEL){
+    try{
+      const res=await fetch(API()+"/predict",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({formula})});
+      const d=await res.json();
+      if(d.predictions){const sc=calcScore(d.predictions).total;results.push({formula,score:sc,props:d.predictions,stability:d.stability})}
+    }catch(e){}
+  }
+  results.sort((a,b)=>b.score-a.score);
+  document.getElementById("screeningList").innerHTML=results.map((r,i)=>{
+    const grade=gradeFromScore(r.score);const rank=i===0?"1.":i===1?"2.":i===2?"3.":`${i+1}.`;
+    return`<div style="display:flex;justify-content:space-between;align-items:center;padding:11px 14px;margin-bottom:7px;background:var(--sub);border-radius:12px;border-left:4px solid ${grade.color};font-size:12px;border:1px solid var(--border);border-left-width:4px">
+      <span style="font-weight:700">${rank} ${r.formula}</span>
+      <span style="color:${grade.color};font-weight:800;font-size:15px">${r.score}/100</span>
+      <span style="color:#4338ca">${r.props.voltage.value}V</span>
+      <span class="badge ${r.stability.toLowerCase()}">${r.stability}</span>
+    </div>`;
+  }).join("");
+  document.getElementById("screeningResults").style.display="block";
+  btn.disabled=false;btn.textContent="Screen 20 Novel Candidates";
+}
+
+// validation
+const KNOWN_MP=[{formula:"LiCoO2",mp:3.90,id:1},{formula:"LiFePO4",mp:3.40,id:2},{formula:"LiMn2O4",mp:4.10,id:3},{formula:"LiNiO2",mp:3.80,id:4}];
+async function runValidation(){
+  for(const mat of KNOWN_MP){
+    try{
+      const res=await fetch(API()+"/predict",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({formula:mat.formula})});
+      const d=await res.json();
+      if(d.predictions){
+        const pred=d.predictions.voltage.value.toFixed(2);
+        const err=Math.abs(parseFloat(pred)-mat.mp).toFixed(2);
+        const color=parseFloat(err)<0.3?"#16a34a":parseFloat(err)<0.6?"#ca8a04":"#dc2626";
+        document.getElementById(`vt${mat.id}`).textContent=pred+" V";
+        document.getElementById(`ve${mat.id}`).innerHTML=`<span style="color:${color};font-weight:700">${err} V</span>`;
+      }
+    }catch(e){}
+  }
+}
+</script>
+<script src="icons.js"></script>
+</body>
+</html>

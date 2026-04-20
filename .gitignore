@@ -1,0 +1,22 @@
+# Virtual environment
+gen/
+
+# Large cache files
+*.pt
+
+# Large model checkpoints (>100MB limit)
+checkpoint_voltage.pth
+checkpoint_volume.pth
+checkpoint_density.pth
+checkpoint_hull.pth
+checkpoint_properties.pth
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.env
+
+# OS
+.DS_Store
+Thumbs.db
